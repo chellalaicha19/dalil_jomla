@@ -1,22 +1,68 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  Clock,
+  EllipsisVertical,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Store,
+  Tag,
+  Users,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { listPortfolios, setPortfolioActive } from '../../lib/portfolios'
+import { fmtNumber, timeAgoAr } from '../../lib/format'
+import {
+  getActiveSubscriberCounts,
+  listPortfolios,
+  setPortfolioActive,
+} from '../../lib/portfolios'
 import { DURATION_LABELS } from '../../types/portfolio'
 import type { PortfolioWithMeta } from '../../types/portfolio'
-import { btnPrimary } from '../../ui/styles'
 
-const fmt = new Intl.NumberFormat('en-US')
+type Filter = 'all' | 'published' | 'draft'
+type Sort = 'newest' | 'shops' | 'subs'
+
+function StatCard(props: { icon: ReactNode; label: string; value: number; hint: string }) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm">
+      <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-soft text-navy">
+        {props.icon}
+      </div>
+      <div>
+        <p className="text-xs text-navy/60">{props.label}</p>
+        <p className="text-3xl font-bold leading-tight text-navy">
+          <bdi>{fmtNumber(props.value)}</bdi>
+        </p>
+        <p className="text-xs text-navy/50">{props.hint}</p>
+      </div>
+    </div>
+  )
+}
+
+const contactCount = (p: PortfolioWithMeta) => p.contacts?.[0]?.count ?? 0
 
 export default function AdminPortfolios() {
   const [items, setItems] = useState<PortfolioWithMeta[]>([])
+  const [subs, setSubs] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<Sort>('newest')
 
   const load = useCallback(async () => {
     try {
       setError('')
-      setItems(await listPortfolios())
+      const [list, counts] = await Promise.all([
+        listPortfolios(),
+        getActiveSubscriberCounts().catch(() => ({}) as Record<string, number>),
+      ])
+      setItems(list)
+      setSubs(counts)
     } catch {
       setError('تعذّر تحميل الحقائب. حاول مرة أخرى.')
     } finally {
@@ -29,6 +75,17 @@ export default function AdminPortfolios() {
   }, [load])
 
   async function toggleActive(p: PortfolioWithMeta) {
+    setMenuId(null)
+    if (!p.is_active) {
+      if (p.portfolio_prices.length === 0) {
+        setError('لا يمكن نشر حقيبة بدون سعر واحد على الأقل.')
+        return
+      }
+      if (contactCount(p) === 0) {
+        setError('لا يمكن نشر حقيبة بدون محلات.')
+        return
+      }
+    }
     setBusyId(p.id)
     try {
       await setPortfolioActive(p.id, !p.is_active)
@@ -40,95 +97,235 @@ export default function AdminPortfolios() {
     }
   }
 
+  const publishedCount = items.filter((p) => p.is_active).length
+  const draftCount = items.length - publishedCount
+  const totalShops = items.reduce((sum, p) => sum + contactCount(p), 0)
+  const totalSubs = Object.values(subs).reduce((a, b) => a + b, 0)
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = items.filter((p) => {
+      if (filter === 'published' && !p.is_active) return false
+      if (filter === 'draft' && p.is_active) return false
+      if (q === '') return true
+      return (
+        p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q)
+      )
+    })
+    if (sort === 'shops') return [...list].sort((a, b) => contactCount(b) - contactCount(a))
+    if (sort === 'subs') return [...list].sort((a, b) => (subs[b.id] ?? 0) - (subs[a.id] ?? 0))
+    return list
+  }, [items, subs, filter, query, sort])
+
+  const chip = (value: Filter, label: string, n: number) => (
+    <button
+      type="button"
+      onClick={() => setFilter(value)}
+      className={`rounded-xl px-4 py-2 text-sm font-semibold ${
+        filter === value ? 'bg-navy text-white' : 'bg-white text-navy shadow-sm'
+      }`}
+    >
+      {label} (<bdi>{n}</bdi>)
+    </button>
+  )
+
   return (
-    <div className="mx-auto max-w-3xl p-4">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-navy">الحقائب التجارية</h1>
-          <p className="text-sm text-navy/60">إدارة الحقائب وأسعارها</p>
-        </div>
-        <Link to="/admin/portfolios/new" className={`${btnPrimary} !w-auto px-4`}>
-          + حقيبة جديدة
+    <div className="mx-auto max-w-3xl p-4 pb-16">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold leading-snug text-navy">الحقائب التجارية المنشأة</h1>
+        <p className="mt-2 text-sm text-navy/70">
+          استعراض وتعديل حقائب التجار، وإدارة محلات كل حقيبة وأسعارها.
+        </p>
+        <Link
+          to="/admin/portfolios/new"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-navy px-5 py-3 text-sm font-semibold text-white"
+        >
+          <Plus className="size-4" />
+          إنشاء حقيبة تجارية جديدة
         </Link>
       </div>
 
-      {error && (
-        <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>
-      )}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <StatCard
+          icon={<Package className="size-6" />}
+          label="الحقائب المنشورة"
+          value={publishedCount}
+          hint={`من أصل ${items.length} حقيبة`}
+        />
+        <StatCard
+          icon={<Store className="size-6" />}
+          label="إجمالي المحلات الموثقة"
+          value={totalShops}
+          hint="في جميع الحقائب"
+        />
+        <StatCard
+          icon={<Tag className="size-6" />}
+          label="الاشتراكات النشطة"
+          value={totalSubs}
+          hint="اشتراكات سارية حاليًا"
+        />
+      </div>
 
+      <div className="mb-4 space-y-3 rounded-2xl bg-white p-4 shadow-sm">
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-navy/40" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="ابحث باسم الحقيبة…"
+            className="w-full rounded-xl bg-surface py-3 pe-3 ps-10 text-sm text-navy outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {chip('all', 'الكل', items.length)}
+          {chip('published', 'منشورة', publishedCount)}
+          {chip('draft', 'مسودة', draftCount)}
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            className="ms-auto rounded-xl bg-surface px-3 py-2 text-sm text-navy"
+          >
+            <option value="newest">الترتيب: الأحدث</option>
+            <option value="shops">الترتيب: الأكثر محلات</option>
+            <option value="subs">الترتيب: الأكثر مشتركين</option>
+          </select>
+        </div>
+      </div>
+
+      {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       {loading && <p className="text-navy/60">جارٍ التحميل…</p>}
 
-      {!loading && items.length === 0 && !error && (
-        <div className="rounded-2xl border-2 border-dashed border-navy/20 p-8 text-center text-navy/60">
-          لا توجد حقائب بعد. أنشئ أول حقيبة.
+      {!loading && visible.length === 0 && !error && (
+        <div className="rounded-2xl bg-white p-8 text-center text-navy/60 shadow-sm">
+          لا توجد حقائب مطابقة.
         </div>
       )}
 
       <div className="space-y-4">
-        {items.map((p) => {
-          const count = p.contacts?.[0]?.count ?? 0
+        {visible.map((p) => {
           const prices = [...p.portfolio_prices].sort((a, b) => a.months - b.months)
           return (
-            <div key={p.id} className="rounded-2xl bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="text-lg font-bold text-navy">{p.name}</h2>
-                <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    p.is_active ? 'bg-brand/10 text-brand' : 'bg-gray-100 text-gray-500'
-                  }`}
-                >
-                  {p.is_active ? 'منشورة' : 'غير منشورة'}
-                </span>
+            <article key={p.id} className="rounded-2xl bg-white p-5 shadow-sm">
+              <div className="flex items-start gap-3">
+                <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-soft text-navy">
+                  <Package className="size-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold leading-snug text-navy">{p.name}</h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                    <span
+                      className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold ${
+                        p.is_active ? 'bg-brand/10 text-brand' : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${p.is_active ? 'bg-brand' : 'bg-gray-400'}`}
+                      />
+                      {p.is_active ? 'منشورة في السوق' : 'مسودة'}
+                    </span>
+                    <span className="flex items-center gap-1 text-navy/60">
+                      <Clock className="size-3.5" />
+                      أُنشئت {timeAgoAr(p.created_at)}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {p.description && (
-                <p className="mt-2 text-sm text-navy/70">{p.description}</p>
+                <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-navy/70">
+                  {p.description}
+                </p>
               )}
 
-              <p className="mt-3 text-sm text-navy/80">
-                <bdi className="font-bold">{fmt.format(count)}</bdi> محل معتمد
-              </p>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                {prices.length === 0 && (
-                  <span className="text-sm text-amber-600">لم تُحدَّد أسعار بعد</span>
-                )}
-                {prices.map((pr) => (
-                  <span
-                    key={pr.id}
-                    className="rounded-lg bg-soft px-3 py-1 text-sm text-navy"
-                  >
-                    {DURATION_LABELS[pr.months] ?? `${pr.months} أشهر`}:{' '}
-                    <bdi className="font-bold">{fmt.format(pr.price_da)}</bdi> دج
-                  </span>
-                ))}
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-navy/80">
+                <span className="flex items-center gap-2">
+                  <Store className="size-4 text-navy/50" />
+                  <bdi className="font-bold">{fmtNumber(contactCount(p))}</bdi> محل معتمد
+                </span>
+                <span className="flex items-center gap-2">
+                  <Users className="size-4 text-brand" />
+                  <bdi className="font-bold">{fmtNumber(subs[p.id] ?? 0)}</bdi> مشترك حالي
+                </span>
               </div>
 
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 border-t border-navy/10 pt-4">
+                <p className="mb-2 text-xs text-navy/60">الأسعار المعتمدة</p>
+                <div className="flex flex-wrap gap-2">
+                  {prices.length === 0 && (
+                    <span className="text-sm text-amber-600">لم تُحدَّد أسعار بعد</span>
+                  )}
+                  {prices.map((pr) => (
+                    <span key={pr.id} className="rounded-lg bg-soft px-3 py-1.5 text-sm text-navy">
+                      {DURATION_LABELS[pr.months] ?? `${pr.months} أشهر`}:{' '}
+                      <bdi className="font-bold">{fmtNumber(pr.price_da)}</bdi> دج
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2">
                 <Link
                   to={`/admin/portfolios/${p.id}`}
-                  className="flex-1 rounded-xl bg-navy px-4 py-2 text-center text-sm font-semibold text-white"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white"
                 >
-                  تعديل
+                  <Pencil className="size-4" />
+                  تعديل الحقيبة
                 </Link>
                 <Link
-  to={`/admin/portfolios/${p.id}/contacts`}
-  className="flex-1 rounded-xl bg-soft px-4 py-2 text-center text-sm font-semibold text-navy"
->
-  المحلات
-</Link>
-                <button
-                  type="button"
-                  onClick={() => void toggleActive(p)}
-                  disabled={busyId === p.id}
-                  className="rounded-xl border border-navy/20 px-4 py-2 text-sm font-semibold text-navy disabled:opacity-50"
+                  to={`/admin/portfolios/${p.id}/contacts`}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-soft px-4 py-3 text-sm font-semibold text-navy"
                 >
-                  {p.is_active ? 'إيقاف النشر' : 'نشر'}
-                </button>
+                  <Store className="size-4" />
+                  المحلات
+                </Link>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-label="المزيد"
+                    disabled={busyId === p.id}
+                    onClick={() => setMenuId(menuId === p.id ? null : p.id)}
+                    className="grid size-11 place-items-center rounded-xl border border-navy/15 text-navy disabled:opacity-50"
+                  >
+                    <EllipsisVertical className="size-5" />
+                  </button>
+                  {menuId === p.id && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="إغلاق"
+                        className="fixed inset-0 z-10 cursor-default"
+                        onClick={() => setMenuId(null)}
+                      />
+                      <div className="absolute bottom-full end-0 z-20 mb-2 w-44 rounded-xl bg-white p-1 shadow-lg ring-1 ring-navy/10">
+                        <button
+                          type="button"
+                          onClick={() => void toggleActive(p)}
+                          className="w-full rounded-lg px-3 py-2 text-start text-sm font-semibold text-navy hover:bg-soft"
+                        >
+                          {p.is_active ? 'إيقاف النشر' : 'نشر في السوق'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
+            </article>
           )
         })}
+
+        <Link
+          to="/admin/portfolios/new"
+          className="block rounded-2xl border-2 border-dashed border-navy/20 p-8 text-center"
+        >
+          <span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-soft text-navy">
+            <Plus className="size-6" />
+          </span>
+          <span className="block text-lg font-bold text-navy">إضافة حقيبة تجارية جديدة</span>
+          <span className="mt-1 block text-sm text-navy/60">
+            أنشئ حقيبة قطاعية جديدة، حدّد أسعارها، ثم أضف محلاتها.
+          </span>
+        </Link>
       </div>
     </div>
   )

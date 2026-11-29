@@ -87,3 +87,28 @@ export async function savePortfolio(
 
   return portfolioId
 }
+
+/** Active subscriptions per portfolio: { portfolio_id: count } */
+export async function getActiveSubscriberCounts(): Promise<Record<string, number>> {
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('portfolio_id')
+    .gt('expires_at', new Date().toISOString())
+  if (error) throw error
+
+  const counts: Record<string, number> = {}
+  for (const row of data ?? []) {
+    const pid = (row as { portfolio_id: string }).portfolio_id
+    counts[pid] = (counts[pid] ?? 0) + 1
+  }
+  return counts
+}
+
+export async function getPortfolioContactCount(id: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('contacts')
+    .select('*', { count: 'exact', head: true })
+    .eq('portfolio_id', id)
+  if (error) throw error
+  return count ?? 0
+}

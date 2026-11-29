@@ -7,6 +7,7 @@ import Home from './pages/Home'
 import AdminPortfolios from './pages/admin/AdminPortfolios'
 import PortfolioForm from './pages/admin/PortfolioForm'
 import AdminContacts from './pages/admin/AdminContacts'
+import AdminLayout from './pages/admin/AdminLayout'
 
 export default function App() {
   return (
@@ -22,12 +23,12 @@ export default function App() {
         <Route path="/" element={<Home />} />
       </Route>
 
-      <Route element={<ProtectedRoute role="admin" />}>
+      <Route element={<AdminLayout />}>
         <Route path="/admin" element={<Navigate to="/admin/portfolios" replace />} />
-        <Route path="/admin/portfolios" element={<AdminPortfolios />} />
-        <Route path="/admin/portfolios/new" element={<PortfolioForm />} />
-        <Route path="/admin/portfolios/:id" element={<PortfolioForm />} />
-        <Route path="/admin/portfolios/:id/contacts" element={<AdminContacts />} />
+  <Route path="/admin/portfolios" element={<AdminPortfolios />} />
+  <Route path="/admin/portfolios/new" element={<PortfolioForm />} />
+  <Route path="/admin/portfolios/:id" element={<PortfolioForm />} />
+  <Route path="/admin/portfolios/:id/contacts" element={<AdminContacts />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
