@@ -6,3 +6,6 @@ export const btnPrimary =
 
 export const btnGoogle =
   'flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 font-semibold'
+
+export const btnSecondary =
+  'rounded-xl border border-[#0a7a4b] px-4 py-2.5 text-sm font-bold text-[#0a7a4b] hover:bg-[#e8eefc]'

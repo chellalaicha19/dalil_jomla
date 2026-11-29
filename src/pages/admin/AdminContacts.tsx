@@ -6,12 +6,16 @@ import { getPortfolio } from '../../lib/portfolios'
 import type { Contact } from '../../types/contact'
 import { inputCls } from '../../ui/styles'
 import ContactForm from './ContactForm'
+import { btnSecondary } from '../../ui/styles'
+import BackLink from '../../components/BackLink'
+
 
 const fmt = new Intl.NumberFormat('en-US')
 
 export default function AdminContacts() {
   const { id: portfolioId = '' } = useParams()
 
+  const [incompleteOnly, setIncompleteOnly] = useState(false)
   const [portfolioName, setPortfolioName] = useState('')
   const [wilaya, setWilaya] = useState('')
   const [commune, setCommune] = useState('')
@@ -25,6 +29,7 @@ export default function AdminContacts() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [showForm, setShowForm] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [editing, setEditing] = useState<Contact | null>(null)
 
   // portfolio name for the header
   useEffect(() => {
@@ -48,7 +53,7 @@ export default function AdminContacts() {
     if (!portfolioId) return
     let cancelled = false
     setLoading(true)
-    listContacts({ portfolioId, wilaya, commune, search, page })
+    listContacts({ portfolioId, wilaya, commune, search, page, incomplete: incompleteOnly })
       .then(({ rows: r, total: t }) => {
         if (cancelled) return
         if (r.length === 0 && page > 1) {
@@ -69,7 +74,7 @@ export default function AdminContacts() {
     return () => {
       cancelled = true
     }
-  }, [portfolioId, wilaya, commune, search, page, reloadKey])
+  }, [portfolioId, wilaya, commune, search, page, incompleteOnly, reloadKey])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -99,33 +104,49 @@ export default function AdminContacts() {
 
   return (
     <div className="mx-auto max-w-5xl p-4">
-      <Link to="/admin/portfolios" className="text-sm text-brand">
-        ← العودة إلى الحقائب
-      </Link>
+            <BackLink to="/admin/portfolios" label="العودة إلى الحقائب" />
 
-      <div className="mb-4 mt-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 mt-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-navy">{portfolioName || 'المحلات'}</h1>
           <p className="text-sm text-navy/60">
             <bdi className="font-bold">{fmt.format(total)}</bdi> محل
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowForm((v) => !v)}
-          className="rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white"
-        >
-          + إضافة محل
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={`/admin/portfolios/${portfolioId}/import`}
+            className={`${btnSecondary} w-auto! inline-block text-center`}
+          >
+            استيراد من Excel
+          </Link>
+                    <button
+            type="button"
+                        onClick={() => {
+              setEditing(null)
+              setShowForm((v) => !v)
+            }}
+            className="w-auto! cursor-pointer rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white"
+          >
+            + إضافة محل
+          </button>
+        </div>
       </div>
 
-      {showForm && (
+            {(showForm || editing) && (
         <ContactForm
+          key={editing?.id ?? 'new'}
           portfolioId={portfolioId}
+          contact={editing}
           onAdded={() => setReloadKey((k) => k + 1)}
-          onClose={() => setShowForm(false)}
+          onClose={() => {
+            setShowForm(false)
+            setEditing(null)
+          }}
         />
       )}
+      
+
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <input
@@ -144,6 +165,19 @@ export default function AdminContacts() {
           }}
         />
       </div>
+
+      <label className="mb-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-navy">
+        <input
+          type="checkbox"
+          checked={incompleteOnly}
+          onChange={(e) => {
+            setIncompleteOnly(e.target.checked)
+            setPage(1)
+          }}
+          className="size-4 accent-[#0a7a4b]"
+        />
+        عرض الناقصة فقط (بدون اسم أو ولاية)
+      </label>
 
       {selected.size > 0 && (
         <div className="mb-3 flex items-center justify-between rounded-xl bg-red-50 p-3">
@@ -209,7 +243,14 @@ export default function AdminContacts() {
                       className="size-4 accent-[#0a7a4b]"
                     />
                   </td>
-                  <td className="p-3 font-semibold text-navy">{c.shop_name}</td>
+                  <td className="p-3 font-semibold text-navy">
+                    {c.shop_name ?? '—'}
+                    {!c.is_complete && (
+                      <span className="ms-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-normal text-amber-700">
+                        ناقص
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3 text-navy/80">{c.owner_name ?? '—'}</td>
                   <td className="p-3">
                     <bdi dir="ltr">{formatPhone(c.phone)}</bdi>
@@ -222,14 +263,29 @@ export default function AdminContacts() {
                   <td className="p-3 text-navy/80">
                     {c.wilaya ?? '—'} / {c.commune ?? '—'}
                   </td>
-                  <td className="p-3">
-                    <button
-                      type="button"
-                      onClick={() => void remove([c.id], `حذف «${c.shop_name}» نهائيًا؟`)}
-                      className="text-sm text-red-600"
-                    >
-                      حذف
-                    </button>
+                                    <td className="p-3">
+                    <div className="flex gap-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowForm(false)
+                          setEditing(c)
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="text-brand"
+                      >
+                        تعديل
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void remove([c.id], `حذف «${c.shop_name ?? c.phone}» نهائيًا؟`)
+                        }
+                        className="text-red-600"
+                      >
+                        حذف
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

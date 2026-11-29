@@ -27,6 +27,7 @@ export interface ContactFilters {
   commune: string
   search: string
   page: number
+  incomplete?: boolean
 }
 
 export async function listContacts(f: ContactFilters): Promise<{ rows: Contact[]; total: number }> {
@@ -39,6 +40,7 @@ export async function listContacts(f: ContactFilters): Promise<{ rows: Contact[]
 
   if (f.wilaya) q = q.eq('wilaya', f.wilaya)
   if (f.commune) q = q.eq('commune', f.commune)
+  if (f.incomplete) q = q.eq('is_complete', false)
 
   // remove characters that would break the PostgREST or() syntax
   const term = f.search.trim().replace(/[%,()*\\]/g, ' ').trim()
@@ -73,4 +75,18 @@ export async function deleteContacts(ids: string[]) {
     const { error } = await supabase.from('contacts').delete().in('id', chunk)
     if (error) throw error
   }
+}
+
+export async function updateContact(id: string, input: NewContactInput) {
+  const { data, error } = await supabase
+    .from('contacts')
+    .update(input)
+    .eq('id', id)
+    .select('id')
+  if (error) {
+    if (error.code === '23505') throw new Error('DUPLICATE')
+    throw error
+  }
+  // RLS refuses silently (0 rows) when the policy is missing
+  if (!data || data.length === 0) throw new Error('NOT_UPDATED')
 }

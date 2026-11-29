@@ -1,25 +1,28 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import GeoFilter from '../../components/GeoFilter'
-import { addContact, normalizePhone } from '../../lib/contacts'
+import { addContact, normalizePhone, updateContact } from '../../lib/contacts'
+import type { Contact } from '../../types/contact'
 import { btnPrimary, inputCls } from '../../ui/styles'
 
 interface Props {
   portfolioId: string
+  contact?: Contact | null // set = edit mode
   onAdded: () => void
   onClose: () => void
 }
 
-export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
-  const [shopName, setShopName] = useState('')
-  const [ownerName, setOwnerName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [phone2, setPhone2] = useState('')
-  const [wilaya, setWilaya] = useState('')
-  const [commune, setCommune] = useState('')
-  const [address, setAddress] = useState('')
-  const [mapsUrl, setMapsUrl] = useState('')
-  const [notes, setNotes] = useState('')
+export default function ContactForm({ portfolioId, contact, onAdded, onClose }: Props) {
+  const editing = !!contact
+  const [shopName, setShopName] = useState(contact?.shop_name ?? '')
+  const [ownerName, setOwnerName] = useState(contact?.owner_name ?? '')
+  const [phone, setPhone] = useState(contact?.phone ?? '')
+  const [phone2, setPhone2] = useState(contact?.phone2 ?? '')
+  const [wilaya, setWilaya] = useState(contact?.wilaya ?? '')
+  const [commune, setCommune] = useState(contact?.commune ?? '')
+  const [address, setAddress] = useState(contact?.address ?? '')
+  const [mapsUrl, setMapsUrl] = useState(contact?.maps_url ?? '')
+  const [notes, setNotes] = useState(contact?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
@@ -29,7 +32,8 @@ export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
     setError('')
     setOk('')
 
-    if (shopName.trim().length < 2) return setError('اسم المحل مطلوب.')
+    // manual add stays strict; editing only requires the phone
+    if (!editing && shopName.trim().length < 2) return setError('اسم المحل مطلوب.')
 
     const p1 = normalizePhone(phone)
     if (!p1) return setError('رقم الهاتف غير صالح (مثال: 0550 12 34 56).')
@@ -40,26 +44,34 @@ export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
       if (!p2) return setError('رقم الهاتف الثاني غير صالح.')
     }
 
-    if (!wilaya || !commune) return setError('اختر الولاية والبلدية.')
+    if (!editing && (!wilaya || !commune)) return setError('اختر الولاية والبلدية.')
 
     const url = mapsUrl.trim()
     if (url !== '' && !/^https?:\/\//i.test(url)) {
       return setError('رابط الخريطة يجب أن يبدأ بـ http أو https.')
     }
 
+    const input = {
+      shop_name: shopName.trim() || null,
+      owner_name: ownerName.trim() || null,
+      phone: p1,
+      phone2: p2,
+      wilaya: wilaya || null,
+      commune: commune || null,
+      address: address.trim() || null,
+      maps_url: url || null,
+      notes: notes.trim() || null,
+    }
+
     setSaving(true)
     try {
-      await addContact(portfolioId, {
-        shop_name: shopName.trim(),
-        owner_name: ownerName.trim() || null,
-        phone: p1,
-        phone2: p2,
-        wilaya,
-        commune,
-        address: address.trim() || null,
-        maps_url: url || null,
-        notes: notes.trim() || null,
-      })
+      if (contact) {
+        await updateContact(contact.id, input)
+        onAdded()
+        onClose()
+        return
+      }
+      await addContact(portfolioId, input)
       // keep wilaya/commune to speed up entering several shops in the same area
       setShopName('')
       setOwnerName('')
@@ -73,8 +85,10 @@ export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
     } catch (err) {
       if (err instanceof Error && err.message === 'DUPLICATE') {
         setError('هذا الرقم موجود مسبقًا في هذه الحقيبة.')
+      } else if (err instanceof Error && err.message === 'NOT_UPDATED') {
+        setError('لم يتم الحفظ: لا توجد صلاحية تعديل (تحقق من سياسات قاعدة البيانات).')
       } else {
-        setError('تعذّرت الإضافة. حاول مرة أخرى.')
+        setError(editing ? 'تعذّر الحفظ. حاول مرة أخرى.' : 'تعذّرت الإضافة. حاول مرة أخرى.')
       }
     } finally {
       setSaving(false)
@@ -87,13 +101,19 @@ export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
       className="mb-6 space-y-3 rounded-2xl bg-white p-4 shadow-sm"
     >
       <div className="flex items-center justify-between">
-        <h2 className="font-bold text-navy">إضافة محل</h2>
+        <h2 className="font-bold text-navy">{editing ? 'تعديل محل' : 'إضافة محل'}</h2>
         <button type="button" onClick={onClose} className="text-sm text-navy/60">
           إغلاق
         </button>
       </div>
 
-      <input className={inputCls} placeholder="اسم المحل *" value={shopName} onChange={(e) => setShopName(e.target.value)} />
+      {contact && !contact.is_complete && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-700">
+          هذا المحل ناقص: لن يظهر للتجار حتى يكتمل اسم المحل والولاية.
+        </p>
+      )}
+
+      <input className={inputCls} placeholder={editing ? 'اسم المحل' : 'اسم المحل *'} value={shopName} onChange={(e) => setShopName(e.target.value)} />
       <input className={inputCls} placeholder="اسم المسؤول" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
       <div className="grid grid-cols-2 gap-3">
         <input className={inputCls} dir="ltr" inputMode="tel" placeholder="الهاتف * 0550 12 34 56" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -110,7 +130,7 @@ export default function ContactForm({ portfolioId, onAdded, onClose }: Props) {
       {ok && <div className="rounded-xl bg-brand/10 p-3 text-sm text-brand">{ok}</div>}
 
       <button type="submit" disabled={saving} className={btnPrimary}>
-        {saving ? 'جارٍ الحفظ…' : 'إضافة المحل'}
+        {saving ? 'جارٍ الحفظ…' : editing ? 'حفظ التعديلات' : 'إضافة المحل'}
       </button>
     </form>
   )

@@ -1,10 +1,11 @@
-import { ArrowRight, FileSpreadsheet, Package, Rocket, Save, Store, Upload } from 'lucide-react'
+import { FileSpreadsheet, Package, Rocket, Save, Store, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fmtNumber } from '../../lib/format'
 import { getPortfolio, getPortfolioContactCount, savePortfolio } from '../../lib/portfolios'
 import { DURATIONS, DURATION_LABELS } from '../../types/portfolio'
 import { inputCls } from '../../ui/styles'
+import BackLink from '../../components/BackLink'
 
 const MAX_DESCRIPTION = 600
 
@@ -112,10 +113,7 @@ export default function PortfolioForm() {
 
   return (
     <div className="mx-auto max-w-3xl p-4">
-      <Link to="/admin/portfolios" className="inline-flex items-center gap-1 text-sm text-brand">
-        <ArrowRight className="size-4" />
-        العودة إلى الحقائب
-      </Link>
+      <BackLink to="/admin/portfolios" label="العودة إلى الحقائب" />
 
       <h1 className="mb-2 mt-3 text-3xl font-bold leading-snug text-navy">
         {id ? 'تعديل الحقيبة التجارية' : 'إضافة حقيبة تجارية'}
