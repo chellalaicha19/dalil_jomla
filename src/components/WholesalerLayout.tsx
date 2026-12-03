@@ -1,4 +1,4 @@
-import { LogOut, Package, Store, Truck, User } from 'lucide-react'
+import { LifeBuoy,LogOut, Package, Store, Truck, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -21,6 +21,7 @@ const TABS: Tab[] = [
   },
   { to: '/orders', label: 'طلباتي', icon: Truck, match: (p) => p.startsWith('/orders') },
   { to: '/my', label: 'حقائبي', icon: Package, match: (p) => p.startsWith('/my') },
+  { to: '/help', label: 'المساعدة والدفع', icon: LifeBuoy, match: (p) => p.startsWith('/help') },
 ]
 
 export default function WholesalerLayout() {
@@ -85,7 +86,7 @@ export default function WholesalerLayout() {
                 key={t.to}
                 to={t.to}
                 aria-current={active ? 'page' : undefined}
-                className={`flex shrink-0 items-center gap-2 border-b-4 px-4 py-3 text-sm font-bold ${
+                className={`flex shrink-0 items-center gap-1.5 border-b-4 px-3 py-3 text-sm font-bold ${
                   active ? 'border-brand text-brand' : 'border-transparent text-navy/70'
                 }`}
               >

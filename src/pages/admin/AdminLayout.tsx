@@ -1,5 +1,7 @@
 import { LogOut, Plus, Store } from 'lucide-react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import { supabase } from '../../lib/supabase'
 
 const NAV_LINKS = [
@@ -9,9 +11,16 @@ const NAV_LINKS = [
 
 export default function AdminLayout() {
   const navigate = useNavigate()
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
 
   async function logout() {
-    await supabase.auth.signOut()
+    setLoggingOut(true)
+    const { error } = await supabase.auth.signOut()
+    if (error) {
+      setLoggingOut(false)
+      return
+    }
     navigate('/login', { replace: true })
   }
 
@@ -42,7 +51,7 @@ export default function AdminLayout() {
             </Link>
             <button
               type="button"
-              onClick={() => void logout()}
+              onClick={() => setConfirmOpen(true)}
               aria-label="تسجيل الخروج"
               className="grid size-10 place-items-center rounded-xl bg-navy text-white"
             >
@@ -71,6 +80,16 @@ export default function AdminLayout() {
       <main>
         <Outlet />
       </main>
+            <ConfirmDialog
+        open={confirmOpen}
+        title="تسجيل الخروج"
+        message="هل تريد فعلاً تسجيل الخروج من حسابك؟"
+        confirmLabel="تأكيد الخروج"
+        cancelLabel="إلغاء"
+        busy={loggingOut}
+        onConfirm={() => void logout()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   )
 }

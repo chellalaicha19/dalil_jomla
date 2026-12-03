@@ -18,6 +18,7 @@ import WholesalerLayout from './components/WholesalerLayout'
 import MyOrders from './pages/MyOrders'
 import ContactDetail from './pages/ContactDetail'
 import Profile from './pages/Profile'
+import Help from './pages/Help'
 
 export default function App() {
   return (
@@ -39,6 +40,8 @@ export default function App() {
           <Route path="/my" element={<MyPortfolios />} />
                     <Route path="/my/contacts/:id" element={<ContactDetail />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/profile" element={<Profile />} />
+<Route path="/help" element={<Help />} />
         </Route>
       </Route>
 
