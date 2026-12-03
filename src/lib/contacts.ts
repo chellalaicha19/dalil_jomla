@@ -28,10 +28,14 @@ export interface ContactFilters {
   search: string
   page: number
   incomplete?: boolean
+  /** Wholesaler screens: only contacts with a shop name and a wilaya. */
+  completeOnly?: boolean
+  pageSize?: number
 }
 
 export async function listContacts(f: ContactFilters): Promise<{ rows: Contact[]; total: number }> {
-  const from = (f.page - 1) * PAGE_SIZE
+  const size = f.pageSize ?? PAGE_SIZE
+  const from = (f.page - 1) * size
 
   let q = supabase
     .from('contacts')
@@ -41,6 +45,7 @@ export async function listContacts(f: ContactFilters): Promise<{ rows: Contact[]
   if (f.wilaya) q = q.eq('wilaya', f.wilaya)
   if (f.commune) q = q.eq('commune', f.commune)
   if (f.incomplete) q = q.eq('is_complete', false)
+  if (f.completeOnly) q = q.eq('is_complete', true)
 
   // remove characters that would break the PostgREST or() syntax
   const term = f.search.trim().replace(/[%,()*\\]/g, ' ').trim()
@@ -55,18 +60,10 @@ export async function listContacts(f: ContactFilters): Promise<{ rows: Contact[]
   const { data, count, error } = await q
     .order('shop_name')
     .order('id')
-    .range(from, from + PAGE_SIZE - 1)
+    .range(from, from + size - 1)
 
   if (error) throw error
   return { rows: (data ?? []) as Contact[], total: count ?? 0 }
-}
-
-export async function addContact(portfolioId: string, input: NewContactInput) {
-  const { error } = await supabase.from('contacts').insert({ portfolio_id: portfolioId, ...input })
-  if (error) {
-    if (error.code === '23505') throw new Error('DUPLICATE')
-    throw error
-  }
 }
 
 export async function deleteContacts(ids: string[]) {
@@ -75,6 +72,18 @@ export async function deleteContacts(ids: string[]) {
     const { error } = await supabase.from('contacts').delete().in('id', chunk)
     if (error) throw error
   }
+}
+export async function addContact(portfolioId: string, input: NewContactInput): Promise<string> {
+  const { data, error } = await supabase
+    .from('contacts')
+    .insert({ portfolio_id: portfolioId, ...input })
+    .select('id')
+    .single()
+  if (error) {
+    if (error.code === '23505') throw new Error('DUPLICATE')
+    throw error
+  }
+  return (data as { id: string }).id
 }
 
 export async function updateContact(id: string, input: NewContactInput) {
@@ -89,4 +98,16 @@ export async function updateContact(id: string, input: NewContactInput) {
   }
   // RLS refuses silently (0 rows) when the policy is missing
   if (!data || data.length === 0) throw new Error('NOT_UPDATED')
+}
+
+/** One complete contact (RLS decides who may read it). */
+export async function getContact(id: string): Promise<Contact | null> {
+  const { data, error } = await supabase
+    .from('contacts')
+    .select('*')
+    .eq('id', id)
+    .eq('is_complete', true)
+    .maybeSingle()
+  if (error) throw error
+  return (data as Contact | null) ?? null
 }

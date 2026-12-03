@@ -1,6 +1,11 @@
 import { LogOut, Plus, Store } from 'lucide-react'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+
+const NAV_LINKS = [
+  { to: '/admin/portfolios', label: 'الحقائب' },
+  { to: '/admin/orders', label: 'الطلبات' },
+]
 
 export default function AdminLayout() {
   const navigate = useNavigate()
@@ -45,6 +50,22 @@ export default function AdminLayout() {
             </button>
           </div>
         </div>
+
+        <nav className="mx-auto flex max-w-5xl gap-2 px-4 pb-3">
+          {NAV_LINKS.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              className={({ isActive }) =>
+                `rounded-xl px-4 py-1.5 text-sm font-semibold ${
+                  isActive ? 'bg-navy text-white' : 'bg-soft text-navy'
+                }`
+              }
+            >
+              {l.label}
+            </NavLink>
+          ))}
+        </nav>
       </header>
 
       <main>

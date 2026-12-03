@@ -9,6 +9,15 @@ import PortfolioForm from './pages/admin/PortfolioForm'
 import AdminContacts from './pages/admin/AdminContacts'
 import AdminLayout from './pages/admin/AdminLayout'
 import ImportContacts from './pages/admin/ImportContacts'
+import PortfolioDetail from './pages/PortfolioDetail'
+import OrderCreate from './pages/OrderCreate'
+import OrderDetail from './pages/OrderDetail'
+import MyPortfolios from './pages/MyPortfolios'
+import AdminOrders from './pages/admin/AdminOrders'
+import WholesalerLayout from './components/WholesalerLayout'
+import MyOrders from './pages/MyOrders'
+import ContactDetail from './pages/ContactDetail'
+import Profile from './pages/Profile'
 
 export default function App() {
   return (
@@ -20,20 +29,33 @@ export default function App() {
         <Route path="/complete-profile" element={<CompleteProfile />} />
       </Route>
 
-      <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Home />} />
+            <Route element={<ProtectedRoute />}>
+        <Route element={<WholesalerLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/portfolios/:id" element={<PortfolioDetail />} />
+          <Route path="/portfolios/:id/order" element={<OrderCreate />} />
+          <Route path="/orders" element={<MyOrders />} />
+          <Route path="/orders/:id" element={<OrderDetail />} />
+          <Route path="/my" element={<MyPortfolios />} />
+                    <Route path="/my/contacts/:id" element={<ContactDetail />} />
+          <Route path="/profile" element={<Profile />} />
+        </Route>
       </Route>
 
-      <Route element={<AdminLayout />}>
-        <Route path="/admin" element={<Navigate to="/admin/portfolios" replace />} />
-  <Route path="/admin/portfolios" element={<AdminPortfolios />} />
-  <Route path="/admin/portfolios/new" element={<PortfolioForm />} />
-  <Route path="/admin/portfolios/:id" element={<PortfolioForm />} />
-  <Route path="/admin/portfolios/:id/contacts" element={<AdminContacts />} />
-  <Route path="/admin/portfolios/:id/import" element={<ImportContacts />} />
+            <Route element={<ProtectedRoute role="admin" />}>
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<Navigate to="/admin/portfolios" replace />} />
+          <Route path="/admin/portfolios" element={<AdminPortfolios />} />
+          <Route path="/admin/portfolios/new" element={<PortfolioForm />} />
+          <Route path="/admin/portfolios/:id" element={<PortfolioForm />} />
+          <Route path="/admin/portfolios/:id/contacts" element={<AdminContacts />} />
+          <Route path="/admin/portfolios/:id/import" element={<ImportContacts />} />
+          <Route path="/admin/orders" element={<AdminOrders />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    
   )
 }

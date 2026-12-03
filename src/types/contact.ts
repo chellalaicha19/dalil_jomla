@@ -6,11 +6,18 @@ export interface Contact {
   phone: string
   phone2: string | null
   wilaya: string | null
+  daira: string | null
   commune: string | null
   address: string | null
   maps_url: string | null
-  notes: string | null
+  latitude: number | null
+  longitude: number | null
+  last_verified_at: string | null
   is_complete: boolean
+  description: string | null
+  email: string | null
+  facebook_url: string | null
+  instagram_url: string | null
 }
 
 export interface NewContactInput {
@@ -22,5 +29,8 @@ export interface NewContactInput {
   commune: string | null
   address: string | null
   maps_url: string | null
-  notes: string | null
+  description?: string | null
+  email?: string | null
+  facebook_url?: string | null
+  instagram_url?: string | null
 }

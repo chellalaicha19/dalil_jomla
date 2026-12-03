@@ -112,3 +112,96 @@ export async function getPortfolioContactCount(id: string): Promise<number> {
   if (error) throw error
   return count ?? 0
 }
+
+import type {CatalogPortfolio} from '../types/portfolio'
+
+/**
+ * Wholesaler catalog: active portfolios with their prices, plus the number of
+ * COMPLETE contacts (counts come from the secure DB function, never from contacts).
+ */
+export async function listCatalog(): Promise<CatalogPortfolio[]> {
+  const [portfolios, counts] = await Promise.all([
+    supabase
+      .from('portfolios')
+      .select('*, portfolio_prices(*)')
+      .eq('is_active', true)
+      .order('created_at', { ascending: false }),
+    supabase.rpc('portfolio_contact_counts'),
+  ])
+  if (portfolios.error) throw portfolios.error
+  if (counts.error) throw counts.error
+
+  const byId = new Map<string, number>()
+  for (const row of (counts.data ?? []) as {
+    portfolio_id: string
+    contact_count: number | string
+  }[]) {
+    byId.set(row.portfolio_id, Number(row.contact_count))
+  }
+
+  return ((portfolios.data ?? []) as PortfolioWithPrices[]).map((p) => ({
+    ...p,
+    contact_count: byId.get(p.id) ?? 0,
+  }))
+}
+
+export interface WilayaCount {
+  wilaya: string
+  contact_count: number
+}
+
+export interface MaskedExample {
+  shop_name_masked: string
+  wilaya: string
+  commune: string | null
+  phone_masked: string
+}
+
+export interface CatalogDetail {
+  portfolio: PortfolioWithPrices
+  total: number
+  wilayas: WilayaCount[]
+  examples: MaskedExample[]
+}
+
+
+/**
+ * Wholesaler preview of one portfolio: prices (RLS: active only), count per
+ * wilaya and 2 masked examples (both from secure DB functions, complete contacts only).
+ */
+export async function getCatalogDetail(id: string): Promise<CatalogDetail> {
+  const [portfolio, wilayaRes, exampleRes] = await Promise.all([
+    getPortfolio(id),
+    supabase.rpc('portfolio_wilaya_counts', { p_portfolio_id: id }),
+    supabase.rpc('portfolio_masked_examples', { p_portfolio_id: id }),
+  ])
+  if (wilayaRes.error) throw wilayaRes.error
+  if (exampleRes.error) throw exampleRes.error
+
+  const wilayas = ((wilayaRes.data ?? []) as {
+    wilaya: string
+    contact_count: number | string
+  }[]).map(
+    (r): WilayaCount => ({ wilaya: r.wilaya, contact_count: Number(r.contact_count) }),
+  )
+
+  return {
+    portfolio,
+    total: wilayas.reduce((sum, w) => sum + w.contact_count, 0),
+    wilayas,
+    examples: (exampleRes.data ?? []) as MaskedExample[],
+  }
+}
+/** Complete-contact count per portfolio, from the secure DB function. */
+export async function getContactCounts(): Promise<Record<string, number>> {
+  const { data, error } = await supabase.rpc('portfolio_contact_counts')
+  if (error) throw error
+  const out: Record<string, number> = {}
+  for (const row of (data ?? []) as {
+    portfolio_id: string
+    contact_count: number | string
+  }[]) {
+    out[row.portfolio_id] = Number(row.contact_count)
+  }
+  return out
+}

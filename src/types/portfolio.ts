@@ -35,3 +35,7 @@ export interface PortfolioInput {
   description: string | null
   is_active: boolean
 }
+
+export interface CatalogPortfolio extends PortfolioWithPrices {
+  contact_count: number
+}

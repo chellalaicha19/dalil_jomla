@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import GeoFilter from '../../components/GeoFilter'
 import { addContact, normalizePhone, updateContact } from '../../lib/contacts'
+import { getContactNote, saveContactNote } from '../../lib/contactNotes'
+import { isEmail, parseSocial } from '../../lib/social'
 import type { Contact } from '../../types/contact'
 import { btnPrimary, inputCls } from '../../ui/styles'
 
@@ -14,6 +16,7 @@ interface Props {
 
 export default function ContactForm({ portfolioId, contact, onAdded, onClose }: Props) {
   const editing = !!contact
+  const contactId = contact?.id
   const [shopName, setShopName] = useState(contact?.shop_name ?? '')
   const [ownerName, setOwnerName] = useState(contact?.owner_name ?? '')
   const [phone, setPhone] = useState(contact?.phone ?? '')
@@ -22,10 +25,40 @@ export default function ContactForm({ portfolioId, contact, onAdded, onClose }: 
   const [commune, setCommune] = useState(contact?.commune ?? '')
   const [address, setAddress] = useState(contact?.address ?? '')
   const [mapsUrl, setMapsUrl] = useState(contact?.maps_url ?? '')
-  const [notes, setNotes] = useState(contact?.notes ?? '')
+  const [description, setDescription] = useState(contact?.description ?? '')
+  const [email, setEmail] = useState(contact?.email ?? '')
+  const [facebook, setFacebook] = useState(contact?.facebook_url ?? '')
+  const [instagram, setInstagram] = useState(contact?.instagram_url ?? '')
+  const [notes, setNotes] = useState('')
+  const [loadedNotes, setLoadedNotes] = useState('')
+  const [notesLoading, setNotesLoading] = useState(!!contact)
+  const [notesFailed, setNotesFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
+
+  // the admin-only note lives in its own table
+  useEffect(() => {
+    if (!contactId) return
+    let cancelled = false
+    getContactNote(contactId)
+      .then((n) => {
+        if (cancelled) return
+        setNotes(n)
+        setLoadedNotes(n)
+      })
+      .catch(() => {
+        if (!cancelled) setNotesFailed(true)
+      })
+      .finally(() => {
+        if (!cancelled) setNotesLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [contactId])
+
+  const notesEditable = !notesLoading && !notesFailed
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -51,6 +84,16 @@ export default function ContactForm({ portfolioId, contact, onAdded, onClose }: 
       return setError('رابط الخريطة يجب أن يبدأ بـ http أو https.')
     }
 
+    const mail = email.trim()
+    if (mail !== '' && (mail.length > 254 || !isEmail(mail))) {
+      return setError('البريد الإلكتروني غير صالح.')
+    }
+
+    const fb = parseSocial('facebook', facebook)
+    if (!fb.ok) return setError('رابط فيسبوك غير صالح. اكتب الرابط الكامل أو اسم الصفحة.')
+    const ig = parseSocial('instagram', instagram)
+    if (!ig.ok) return setError('حساب إنستغرام غير صالح. اكتب الرابط أو @الحساب.')
+
     const input = {
       shop_name: shopName.trim() || null,
       owner_name: ownerName.trim() || null,
@@ -60,18 +103,41 @@ export default function ContactForm({ portfolioId, contact, onAdded, onClose }: 
       commune: commune || null,
       address: address.trim() || null,
       maps_url: url || null,
-      notes: notes.trim() || null,
+      description: description.trim() || null,
+      email: mail || null,
+      facebook_url: fb.value,
+      instagram_url: ig.value,
     }
 
     setSaving(true)
     try {
+      let id: string
       if (contact) {
         await updateContact(contact.id, input)
+        id = contact.id
+      } else {
+        id = await addContact(portfolioId, input)
+      }
+
+      let noteFailed = false
+      if (notesEditable && notes.trim() !== loadedNotes.trim()) {
+        try {
+          await saveContactNote(id, notes)
+        } catch {
+          noteFailed = true
+        }
+      }
+
+      if (contact) {
         onAdded()
+        if (noteFailed) {
+          setError('تم حفظ التعديلات لكن تعذّر حفظ الملاحظات. أعد المحاولة.')
+          return
+        }
         onClose()
         return
       }
-      await addContact(portfolioId, input)
+
       // keep wilaya/commune to speed up entering several shops in the same area
       setShopName('')
       setOwnerName('')
@@ -79,9 +145,17 @@ export default function ContactForm({ portfolioId, contact, onAdded, onClose }: 
       setPhone2('')
       setAddress('')
       setMapsUrl('')
+      setDescription('')
+      setEmail('')
+      setFacebook('')
+      setInstagram('')
       setNotes('')
-      setOk('تمت الإضافة ✓')
       onAdded()
+      if (noteFailed) {
+        setError('تمت إضافة المحل لكن تعذّر حفظ الملاحظات. افتح المحل للتعديل وأضفها.')
+      } else {
+        setOk('تمت الإضافة ✓')
+      }
     } catch (err) {
       if (err instanceof Error && err.message === 'DUPLICATE') {
         setError('هذا الرقم موجود مسبقًا في هذه الحقيبة.')
@@ -124,7 +198,37 @@ export default function ContactForm({ portfolioId, contact, onAdded, onClose }: 
       </div>
       <input className={inputCls} placeholder="العنوان (نص)" value={address} onChange={(e) => setAddress(e.target.value)} />
       <input className={inputCls} dir="ltr" placeholder="رابط الخريطة (Google Maps)" value={mapsUrl} onChange={(e) => setMapsUrl(e.target.value)} />
-      <textarea className={inputCls} rows={2} placeholder="ملاحظات" value={notes} onChange={(e) => setNotes(e.target.value)} />
+
+      <input className={inputCls} dir="ltr" inputMode="email" placeholder="البريد الإلكتروني" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <div className="grid grid-cols-2 gap-3">
+        <input className={inputCls} dir="ltr" placeholder="فيسبوك: رابط الصفحة أو اسمها" value={facebook} onChange={(e) => setFacebook(e.target.value)} />
+        <input className={inputCls} dir="ltr" placeholder="إنستغرام: @الحساب أو الرابط" value={instagram} onChange={(e) => setInstagram(e.target.value)} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="block text-sm font-semibold text-navy">
+          نبذة عن نشاط المحل (تظهر للتجار)
+        </label>
+        <textarea className={inputCls} rows={3} maxLength={1500} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+
+      <div className="space-y-1.5 rounded-xl bg-amber-50 p-3">
+        <label className="block text-sm font-semibold text-amber-800">
+          ملاحظات داخلية (للإدارة فقط، لا تظهر للتجار)
+        </label>
+        <textarea
+          className={inputCls}
+          rows={2}
+          maxLength={2000}
+          disabled={!notesEditable}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+        {notesLoading && <p className="text-xs text-amber-700">جارٍ تحميل الملاحظات…</p>}
+        {notesFailed && (
+          <p className="text-xs text-red-700">تعذّر تحميل الملاحظات، لن يتم تعديلها.</p>
+        )}
+      </div>
 
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       {ok && <div className="rounded-xl bg-brand/10 p-3 text-sm text-brand">{ok}</div>}
