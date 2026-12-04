@@ -15,11 +15,13 @@ import { Link } from 'react-router-dom'
 import { fmtNumber, timeAgoAr } from '../../lib/format'
 import {
   getActiveSubscriberCounts,
+  getAdminContactCounts,
+  listCategories,
   listPortfolios,
   setPortfolioActive,
 } from '../../lib/portfolios'
 import { DURATION_LABELS } from '../../types/portfolio'
-import type { PortfolioWithMeta } from '../../types/portfolio'
+import type { Category, ContactCounts, PortfolioWithMeta } from '../../types/portfolio'
 
 type Filter = 'all' | 'published' | 'draft'
 type Sort = 'newest' | 'shops' | 'subs'
@@ -41,11 +43,11 @@ function StatCard(props: { icon: ReactNode; label: string; value: number; hint: 
   )
 }
 
-const contactCount = (p: PortfolioWithMeta) => p.contacts?.[0]?.count ?? 0
-
 export default function AdminPortfolios() {
   const [items, setItems] = useState<PortfolioWithMeta[]>([])
   const [subs, setSubs] = useState<Record<string, number>>({})
+  const [counts, setCounts] = useState<Record<string, ContactCounts>>({})
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -57,12 +59,16 @@ export default function AdminPortfolios() {
   const load = useCallback(async () => {
     try {
       setError('')
-      const [list, counts] = await Promise.all([
+      const [list, subCounts, contactCounts, cats] = await Promise.all([
         listPortfolios(),
         getActiveSubscriberCounts().catch(() => ({}) as Record<string, number>),
+        getAdminContactCounts(),
+        listCategories().catch(() => [] as Category[]),
       ])
       setItems(list)
-      setSubs(counts)
+      setSubs(subCounts)
+      setCounts(contactCounts)
+      setCategories(cats)
     } catch {
       setError('تعذّر تحميل الحقائب. حاول مرة أخرى.')
     } finally {
@@ -74,6 +80,14 @@ export default function AdminPortfolios() {
     void load()
   }, [load])
 
+  const completeOf = (id: string) => counts[id]?.complete ?? 0
+  const incompleteOf = (id: string) => counts[id]?.incomplete ?? 0
+
+  const categoryNames = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  )
+
   async function toggleActive(p: PortfolioWithMeta) {
     setMenuId(null)
     if (!p.is_active) {
@@ -81,8 +95,8 @@ export default function AdminPortfolios() {
         setError('لا يمكن نشر حقيبة بدون سعر واحد على الأقل.')
         return
       }
-      if (contactCount(p) === 0) {
-        setError('لا يمكن نشر حقيبة بدون محلات.')
+      if (completeOf(p.id) === 0) {
+        setError('لا يمكن نشر حقيبة بدون محلات مكتملة.')
         return
       }
     }
@@ -99,7 +113,8 @@ export default function AdminPortfolios() {
 
   const publishedCount = items.filter((p) => p.is_active).length
   const draftCount = items.length - publishedCount
-  const totalShops = items.reduce((sum, p) => sum + contactCount(p), 0)
+  const totalComplete = items.reduce((sum, p) => sum + completeOf(p.id), 0)
+  const totalIncomplete = items.reduce((sum, p) => sum + incompleteOf(p.id), 0)
   const totalSubs = Object.values(subs).reduce((a, b) => a + b, 0)
 
   const visible = useMemo(() => {
@@ -112,10 +127,14 @@ export default function AdminPortfolios() {
         p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q)
       )
     })
-    if (sort === 'shops') return [...list].sort((a, b) => contactCount(b) - contactCount(a))
+    if (sort === 'shops') {
+      return [...list].sort(
+        (a, b) => (counts[b.id]?.complete ?? 0) - (counts[a.id]?.complete ?? 0),
+      )
+    }
     if (sort === 'subs') return [...list].sort((a, b) => (subs[b.id] ?? 0) - (subs[a.id] ?? 0))
     return list
-  }, [items, subs, filter, query, sort])
+  }, [items, subs, counts, filter, query, sort])
 
   const chip = (value: Filter, label: string, n: number) => (
     <button
@@ -154,9 +173,13 @@ export default function AdminPortfolios() {
         />
         <StatCard
           icon={<Store className="size-6" />}
-          label="إجمالي المحلات الموثقة"
-          value={totalShops}
-          hint="في جميع الحقائب"
+          label="إجمالي المحلات المكتملة"
+          value={totalComplete}
+          hint={
+            totalIncomplete > 0
+              ? `و ${fmtNumber(totalIncomplete)} غير مكتملة`
+              : 'في جميع الحقائب'
+          }
         />
         <StatCard
           icon={<Tag className="size-6" />}
@@ -204,6 +227,8 @@ export default function AdminPortfolios() {
       <div className="space-y-4">
         {visible.map((p) => {
           const prices = [...p.portfolio_prices].sort((a, b) => a.months - b.months)
+          const categoryName = p.category_id ? categoryNames.get(p.category_id) : undefined
+          const incomplete = incompleteOf(p.id)
           return (
             <article key={p.id} className="rounded-2xl bg-white p-5 shadow-sm">
               <div className="flex items-start gap-3">
@@ -223,6 +248,12 @@ export default function AdminPortfolios() {
                       />
                       {p.is_active ? 'منشورة في السوق' : 'مسودة'}
                     </span>
+                    {categoryName && (
+                      <span className="flex items-center gap-1 rounded-full bg-soft px-3 py-1 font-semibold text-navy">
+                        <Tag className="size-3.5" />
+                        {categoryName}
+                      </span>
+                    )}
                     <span className="flex items-center gap-1 text-navy/60">
                       <Clock className="size-3.5" />
                       أُنشئت {timeAgoAr(p.created_at)}
@@ -240,8 +271,13 @@ export default function AdminPortfolios() {
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-navy/80">
                 <span className="flex items-center gap-2">
                   <Store className="size-4 text-navy/50" />
-                  <bdi className="font-bold">{fmtNumber(contactCount(p))}</bdi> محل معتمد
+                  <bdi className="font-bold">{fmtNumber(completeOf(p.id))}</bdi> محل مكتمل
                 </span>
+                {incomplete > 0 && (
+                  <span className="flex items-center gap-2 text-amber-600">
+                    <bdi className="font-bold">{fmtNumber(incomplete)}</bdi> غير مكتمل
+                  </span>
+                )}
                 <span className="flex items-center gap-2">
                   <Users className="size-4 text-brand" />
                   <bdi className="font-bold">{fmtNumber(subs[p.id] ?? 0)}</bdi> مشترك حالي

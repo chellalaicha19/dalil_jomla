@@ -20,6 +20,8 @@ import ContactDetail from './pages/ContactDetail'
 import Profile from './pages/Profile'
 import Help from './pages/Help'
 import AdminSubscriptions from './pages/admin/AdminSubscriptions'
+import AdminWholesalers from './pages/admin/AdminWholesalers'
+import AdminWholesalerDetail from './pages/admin/AdminWholesalerDetail'
 
 export default function App() {
   return (
@@ -55,6 +57,9 @@ export default function App() {
           <Route path="/admin/portfolios/:id/import" element={<ImportContacts />} />
           <Route path="/admin/orders" element={<AdminOrders />} />
           <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
+                    <Route path="/admin/wholesalers" element={<AdminWholesalers />} />
+                              <Route path="/admin/wholesalers/:id" element={<AdminWholesalerDetail />} />
+                  
         </Route>
       </Route>
 

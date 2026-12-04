@@ -46,3 +46,8 @@ export interface Category {
   name: string
   icon: string | null
 }
+
+export interface ContactCounts {
+  complete: number
+  incomplete: number
+}

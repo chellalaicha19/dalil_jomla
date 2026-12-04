@@ -1,4 +1,4 @@
-import { ClipboardList, LogOut, Package, Plus, Store, Users } from 'lucide-react'
+import { ClipboardList, Contact, LogOut, Package, Plus, Store, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { to: '/admin/portfolios', label: 'الحقائب', icon: Package },
   { to: '/admin/orders', label: 'الطلبات', icon: ClipboardList },
   { to: '/admin/subscriptions', label: 'الاشتراكات', icon: Users },
+  { to: '/admin/wholesalers', label: 'التجار', icon: Contact },
 ]
 
 export default function AdminLayout() {

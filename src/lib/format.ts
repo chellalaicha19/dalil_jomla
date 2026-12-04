@@ -34,3 +34,11 @@ export function fmtDate(iso: string): string {
 export function daysLeft(iso: string): number {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
 }
+
+/** WhatsApp wants the international format without + (Algeria: 0550... -> 213550...). */
+export function whatsappNumber(phone: string): string {
+  const d = phone.replace(/\D/g, '')
+  if (d.startsWith('213')) return d
+  if (d.startsWith('0')) return `213${d.slice(1)}`
+  return d
+}

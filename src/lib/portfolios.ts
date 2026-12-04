@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type {
   Category,
+  ContactCounts,
   PortfolioInput,
   PortfolioWithMeta,
   PortfolioWithPrices,
@@ -223,4 +224,22 @@ export async function createCategory(name: string): Promise<Category> {
     .single()
   if (error) throw error
   return data as Category
+}
+
+/** Admin only: complete / incomplete contacts per portfolio (secure DB function, RLS applies). */
+export async function getAdminContactCounts(): Promise<Record<string, ContactCounts>> {
+  const { data, error } = await supabase.rpc('admin_portfolio_contact_counts')
+  if (error) throw error
+  const out: Record<string, ContactCounts> = {}
+  for (const row of (data ?? []) as {
+    portfolio_id: string
+    complete_count: number | string
+    incomplete_count: number | string
+  }[]) {
+    out[row.portfolio_id] = {
+      complete: Number(row.complete_count),
+      incomplete: Number(row.incomplete_count),
+    }
+  }
+  return out
 }
