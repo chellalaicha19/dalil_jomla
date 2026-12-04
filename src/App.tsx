@@ -19,6 +19,7 @@ import MyOrders from './pages/MyOrders'
 import ContactDetail from './pages/ContactDetail'
 import Profile from './pages/Profile'
 import Help from './pages/Help'
+import AdminSubscriptions from './pages/admin/AdminSubscriptions'
 
 export default function App() {
   return (
@@ -40,7 +41,6 @@ export default function App() {
           <Route path="/my" element={<MyPortfolios />} />
                     <Route path="/my/contacts/:id" element={<ContactDetail />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/profile" element={<Profile />} />
 <Route path="/help" element={<Help />} />
         </Route>
       </Route>
@@ -54,6 +54,7 @@ export default function App() {
           <Route path="/admin/portfolios/:id/contacts" element={<AdminContacts />} />
           <Route path="/admin/portfolios/:id/import" element={<ImportContacts />} />
           <Route path="/admin/orders" element={<AdminOrders />} />
+          <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
         </Route>
       </Route>
 

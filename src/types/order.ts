@@ -15,6 +15,7 @@ export interface Order {
   rejection_reason: string | null
   created_at: string
   reviewed_at: string | null
+    access_ends_at: string | null
 }
 
 export interface OrderWithPortfolio extends Order {
@@ -50,4 +51,18 @@ export interface AdminOrder extends Order {
     phone: string | null
     wilaya: string | null
   } | null
+}
+
+export interface AdminSubscription {
+  id: string
+  user_id: string
+  portfolio_id: string
+  expires_at: string
+  created_at: string
+  profiles: {
+    full_name: string | null
+    phone: string | null
+    wilaya: string | null
+  } | null
+  portfolios: { name: string } | null
 }

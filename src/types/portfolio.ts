@@ -20,6 +20,7 @@ export interface Portfolio {
   description: string | null
   is_active: boolean
   created_at: string
+    category_id: string | null
 }
 
 export interface PortfolioWithPrices extends Portfolio {
@@ -34,8 +35,14 @@ export interface PortfolioInput {
   name: string
   description: string | null
   is_active: boolean
+    category_id: string | null
 }
 
 export interface CatalogPortfolio extends PortfolioWithPrices {
   contact_count: number
+}
+export interface Category {
+  id: string
+  name: string
+  icon: string | null
 }

@@ -1,12 +1,13 @@
-import { LogOut, Plus, Store } from 'lucide-react'
+import { ClipboardList, LogOut, Package, Plus, Store, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import { supabase } from '../../lib/supabase'
 
 const NAV_LINKS = [
-  { to: '/admin/portfolios', label: 'الحقائب' },
-  { to: '/admin/orders', label: 'الطلبات' },
+  { to: '/admin/portfolios', label: 'الحقائب', icon: Package },
+  { to: '/admin/orders', label: 'الطلبات', icon: ClipboardList },
+  { to: '/admin/subscriptions', label: 'الاشتراكات', icon: Users },
 ]
 
 export default function AdminLayout() {
@@ -60,21 +61,25 @@ export default function AdminLayout() {
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-5xl gap-2 px-4 pb-3">
-          {NAV_LINKS.map((l) => (
-            <NavLink
-              key={l.to}
-              to={l.to}
-              className={({ isActive }) =>
-                `rounded-xl px-4 py-1.5 text-sm font-semibold ${
-                  isActive ? 'bg-navy text-white' : 'bg-soft text-navy'
-                }`
-              }
-            >
-              {l.label}
-            </NavLink>
-          ))}
-        </nav>
+       <nav className="mx-auto flex max-w-5xl overflow-x-auto px-2" aria-label="التنقل الرئيسي">
+  {NAV_LINKS.map((l) => {
+    const Icon = l.icon
+    return (
+      <NavLink
+        key={l.to}
+        to={l.to}
+        className={({ isActive }) =>
+          `flex shrink-0 items-center gap-2 border-b-4 px-4 py-3 text-sm font-bold ${
+            isActive ? 'border-brand text-brand' : 'border-transparent text-navy/70'
+          }`
+        }
+      >
+        <Icon className="size-5" />
+        {l.label}
+      </NavLink>
+    )
+  })}
+</nav>
       </header>
 
       <main>

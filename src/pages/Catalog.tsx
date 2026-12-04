@@ -1,22 +1,30 @@
 import { Package, Store } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { fmtNumber } from '../lib/format'
-import { listCatalog } from '../lib/portfolios'
+import { listCatalog, listCategories } from '../lib/portfolios'
 import { DURATION_LABELS } from '../types/portfolio'
-import type { CatalogPortfolio } from '../types/portfolio'
-import { Link } from 'react-router-dom'
+import type { CatalogPortfolio, Category } from '../types/portfolio'
 
 export default function Catalog() {
   const { profile } = useAuth()
   const [items, setItems] = useState<CatalogPortfolio[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [activeCategory, setActiveCategory] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
       setError('')
-      setItems(await listCatalog())
+      const [portfolios, cats] = await Promise.all([
+        listCatalog(),
+        // If categories fail to load, the catalog still works (no chips).
+        listCategories().catch((): Category[] => []),
+      ])
+      setItems(portfolios)
+      setCategories(cats)
     } catch {
       setError('تعذّر تحميل الحقائب. حاول مرة أخرى.')
     } finally {
@@ -28,16 +36,50 @@ export default function Catalog() {
     void load()
   }, [load])
 
+  // Only categories that have at least one active portfolio
+  const chips = categories.filter((c) => items.some((p) => p.category_id === c.id))
+
+  const visible = activeCategory
+    ? items.filter((p) => p.category_id === activeCategory)
+    : items
+
+  const chipCls = (active: boolean) =>
+    `shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+      active ? 'bg-navy text-white' : 'bg-soft text-navy'
+    }`
+
   return (
     <div className="mx-auto max-w-3xl p-4 pb-16">
-      <div className="mb-6 flex items-start justify-between gap-3">
-              <div className="mb-6">
+      <div className="mb-6">
         <h1 className="text-3xl font-bold leading-snug text-navy">الحقائب التجارية</h1>
         <p className="mt-2 text-sm text-navy/70">
           مرحباً {profile?.full_name}، اختر الحقيبة التي تناسب نشاطك.
         </p>
       </div>
-      </div>
+
+      {chips.length > 0 && (
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+          <button
+            type="button"
+            aria-pressed={activeCategory === null}
+            onClick={() => setActiveCategory(null)}
+            className={chipCls(activeCategory === null)}
+          >
+            الكل
+          </button>
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={activeCategory === c.id}
+              onClick={() => setActiveCategory(c.id)}
+              className={chipCls(activeCategory === c.id)}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -50,12 +92,17 @@ export default function Catalog() {
         </div>
       )}
 
+      {!loading && !error && items.length > 0 && visible.length === 0 && (
+        <div className="rounded-2xl bg-white p-8 text-center text-navy/60 shadow-sm">
+          لا توجد حقائب في هذا التصنيف.
+        </div>
+      )}
+
       <div className="space-y-4">
-        {items.map((p) => {
+        {visible.map((p) => {
           const prices = [...p.portfolio_prices].sort((a, b) => a.months - b.months)
           return (
             <article key={p.id} className="rounded-2xl bg-white p-5 shadow-sm">
-                
               <div className="flex items-start gap-3">
                 <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-soft text-navy">
                   <Package className="size-6" />
@@ -89,12 +136,13 @@ export default function Catalog() {
                   ))}
                 </div>
               </div>
+
               <Link
-  to={`/portfolios/${p.id}`}
-  className="mt-4 flex items-center justify-center rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white"
->
-  عرض التفاصيل
-</Link>
+                to={`/portfolios/${p.id}`}
+                className="mt-4 flex items-center justify-center rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white"
+              >
+                عرض التفاصيل
+              </Link>
             </article>
           )
         })}

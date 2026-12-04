@@ -1,11 +1,18 @@
-import { FileSpreadsheet, Package, Rocket, Save, Store, Upload } from 'lucide-react'
+import { FileSpreadsheet, Package, Plus, Rocket, Save, Store, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fmtNumber } from '../../lib/format'
-import { getPortfolio, getPortfolioContactCount, savePortfolio } from '../../lib/portfolios'
 import { DURATIONS, DURATION_LABELS } from '../../types/portfolio'
+import type { Category } from '../../types/portfolio'
 import { inputCls } from '../../ui/styles'
 import BackLink from '../../components/BackLink'
+import {
+  createCategory,
+  getPortfolio,
+  getPortfolioContactCount,
+  listCategories,
+  savePortfolio,
+} from '../../lib/portfolios'
 
 const MAX_DESCRIPTION = 600
 
@@ -15,6 +22,12 @@ export default function PortfolioForm() {
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+const [categories, setCategories] = useState<Category[]>([])
+const [addingCat, setAddingCat] = useState(false)
+const [newCat, setNewCat] = useState('')
+const [catBusy, setCatBusy] = useState(false)
+const [catError, setCatError] = useState('')
   const [isActive, setIsActive] = useState(false)
   const [prices, setPrices] = useState<Record<number, string>>({})
   const [contactCount, setContactCount] = useState(0)
@@ -31,6 +44,7 @@ export default function PortfolioForm() {
         setName(p.name)
         setDescription(p.description ?? '')
         setIsActive(p.is_active)
+        setCategoryId(p.category_id ?? '')
         setContactCount(count)
         const map: Record<number, string> = {}
         for (const pr of p.portfolio_prices) map[pr.months] = String(pr.price_da)
@@ -46,6 +60,20 @@ export default function PortfolioForm() {
       cancelled = true
     }
   }, [id])
+
+  useEffect(() => {
+  let cancelled = false
+  listCategories()
+    .then((list) => {
+      if (!cancelled) setCategories(list)
+    })
+    .catch(() => {
+      if (!cancelled) setCatError('تعذّر تحميل التصنيفات.')
+    })
+  return () => {
+    cancelled = true
+  }
+}, [])
 
   const canPublish = contactCount > 0
 
@@ -92,6 +120,7 @@ export default function PortfolioForm() {
           name: cleanName,
           description: description.trim() === '' ? null : description.trim(),
           is_active: publish,
+          category_id: categoryId === '' ? null : categoryId,
         },
         parsed,
       )
@@ -102,6 +131,37 @@ export default function PortfolioForm() {
       setSaving(false)
     }
   }
+
+  async function addCategory() {
+  const name = newCat.trim()
+  setCatError('')
+  if (name.length < 2 || name.length > 40) {
+    setCatError('اسم التصنيف من حرفين إلى 40 حرفاً.')
+    return
+  }
+  setCatBusy(true)
+  try {
+    const created = await createCategory(name)
+    setCategories((prev) =>
+      [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+    )
+    setCategoryId(created.id)
+    setNewCat('')
+    setAddingCat(false)
+  } catch (e) {
+    const code =
+      typeof e === 'object' && e !== null && 'code' in e
+        ? String((e as { code: unknown }).code)
+        : ''
+    setCatError(
+      code === '23505'
+        ? 'هذا التصنيف موجود بالفعل. اختره من القائمة.'
+        : 'تعذّر إضافة التصنيف. حاول مرة أخرى.',
+    )
+  } finally {
+    setCatBusy(false)
+  }
+}
 
   if (loading) return <p className="p-4 text-navy/60">جارٍ التحميل…</p>
 
@@ -168,6 +228,66 @@ export default function PortfolioForm() {
             />
             <p className="mt-1 text-xs text-navy/50">اسم تسويقي دقيق يعكس طبيعة النشاط والمنطقة.</p>
           </div>
+
+          <div>
+  <label className="mb-1 block text-sm font-semibold text-navy">التصنيف</label>
+  <select
+    className={inputCls}
+    value={categoryId}
+    onChange={(e) => setCategoryId(e.target.value)}
+  >
+    <option value="">بدون تصنيف</option>
+    {categories.map((c) => (
+      <option key={c.id} value={c.id}>
+        {c.name}
+      </option>
+    ))}
+  </select>
+
+  {!addingCat ? (
+    <button
+      type="button"
+      onClick={() => {
+        setAddingCat(true)
+        setCatError('')
+      }}
+      className="mt-2 flex items-center gap-1 text-sm font-semibold text-brand"
+    >
+      <Plus className="size-4" />
+      تصنيف جديد
+    </button>
+  ) : (
+    <div className="mt-2 flex gap-2">
+      <input
+        className={`${inputCls} min-w-0`}
+        value={newCat}
+        maxLength={40}
+        onChange={(e) => setNewCat(e.target.value)}
+        placeholder="اسم التصنيف الجديد"
+      />
+      <button
+        type="button"
+        disabled={catBusy}
+        onClick={() => void addCategory()}
+        className="shrink-0 rounded-xl bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        {catBusy ? '…' : 'إضافة'}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setAddingCat(false)
+          setNewCat('')
+          setCatError('')
+        }}
+        className="shrink-0 rounded-xl bg-soft px-4 text-sm font-semibold text-navy"
+      >
+        إلغاء
+      </button>
+    </div>
+  )}
+  {catError && <p className="mt-1 text-xs text-red-700">{catError}</p>}
+</div>
 
           <div>
             <p className="mb-2 text-sm font-semibold text-navy">أسعار الاشتراك (دج) *</p>

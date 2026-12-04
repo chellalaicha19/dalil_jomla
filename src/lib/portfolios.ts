@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import type {
+  Category,
   PortfolioInput,
   PortfolioWithMeta,
   PortfolioWithPrices,
@@ -204,4 +205,22 @@ export async function getContactCounts(): Promise<Record<string, number>> {
     out[row.portfolio_id] = Number(row.contact_count)
   }
   return out
+}
+export async function listCategories(): Promise<Category[]> {
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name, icon')
+    .order('name')
+  if (error) throw error
+  return (data ?? []) as Category[]
+}
+
+export async function createCategory(name: string): Promise<Category> {
+  const { data, error } = await supabase
+    .from('categories')
+    .insert({ name: name.trim() })
+    .select('id, name, icon')
+    .single()
+  if (error) throw error
+  return data as Category
 }
