@@ -41,7 +41,10 @@ export default function Signup() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName.trim(), phone: cleanPhone, wilaya } },
+      options: {
+  data: { full_name: fullName.trim(), phone: cleanPhone, wilaya },
+  emailRedirectTo: window.location.origin,
+},
     })
     setBusy(false)
     if (error) {
