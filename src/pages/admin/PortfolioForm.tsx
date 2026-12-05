@@ -340,33 +340,27 @@ const [catError, setCatError] = useState('')
           {badge(2)}
           <div className="flex-1">
             <h2 className="font-bold text-navy">المحلات التابعة للحقيبة</h2>
-            <p className="text-xs text-navy/60">إضافة المحلات يدويًا، أو عبر ملف Excel قريبًا.</p>
+                        <p className="text-xs text-navy/60">إضافة المحلات يدويًا، أو برفع ملف Excel.</p>
           </div>
           <FileSpreadsheet className="size-6 text-navy/40" />
         </div>
 
-        {id ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-soft p-4">
-            <span className="text-sm text-navy">
-              <bdi className="font-bold">{fmtNumber(contactCount)}</bdi> محل في هذه الحقيبة
-            </span>
-            <Link
-              to={`/admin/portfolios/${id}/contacts`}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white"
-            >
-              إدارة المحلات
-            </Link>
-          </div>
+                {id ? (
+          <Link
+            to={`/admin/portfolios/${id}/import`}
+            className="mt-4 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand/40 p-6 text-sm font-semibold text-brand"
+          >
+            <Upload className="size-5" />
+            رفع ملف Excel
+          </Link>
         ) : (
-          <p className="rounded-xl bg-soft p-4 text-sm text-navy/70">
-            احفظ الحقيبة كمسودة أولًا، وستنتقل مباشرة إلى صفحة إضافة المحلات.
-          </p>
+          <div className="mt-4 rounded-xl border-2 border-dashed border-navy/20 p-6 text-center text-sm text-navy/50">
+            <Upload className="mx-auto mb-2 size-6" />
+            بعد حفظ الحقيبة كمسودة يمكنك رفع ملف Excel
+          </div>
         )}
 
-        <div className="mt-4 rounded-xl border-2 border-dashed border-navy/20 p-6 text-center text-sm text-navy/50">
-          <Upload className="mx-auto mb-2 size-6" />
-          رفع ملف Excel — قريبًا
-        </div>
+        
       </section>
 
       {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}

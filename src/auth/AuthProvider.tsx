@@ -45,9 +45,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [userId])
 
-  async function refreshProfile() {
+    async function refreshProfile() {
     if (!userId) return
-    setProfile(await fetchProfile(userId))
+    const p = await fetchProfile(userId)
+    if (p) setProfile(p)
   }
 
   async function signOut() {

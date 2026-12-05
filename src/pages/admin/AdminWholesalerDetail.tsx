@@ -109,7 +109,7 @@ export default function AdminWholesalerDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 pb-16">
-      <BackLink to="/" label="العودة إلى التجار" />
+      <BackLink to="/admin/wholesalers" label="العودة إلى التجار" />
 
       {loading && <p className="text-navy/60">جارٍ التحميل…</p>}
 
