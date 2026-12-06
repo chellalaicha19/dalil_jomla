@@ -12,6 +12,7 @@ export type Profile = {
 export type AuthState = {
   session: Session | null
   profile: Profile | null
+    profileFailed: boolean
   loading: boolean
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>

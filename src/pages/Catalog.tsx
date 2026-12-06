@@ -6,6 +6,8 @@ import { fmtNumber } from '../lib/format'
 import { listCatalog, listCategories } from '../lib/portfolios'
 import { DURATION_LABELS } from '../types/portfolio'
 import type { CatalogPortfolio, Category } from '../types/portfolio'
+import { ErrorState } from '../components/ErrorState'
+import { LoadingScreen } from '../components/LoadingScreen'
 
 export default function Catalog() {
   const { profile } = useAuth()
@@ -81,10 +83,16 @@ export default function Catalog() {
         </div>
       )}
 
-      {error && (
-        <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>
+            {error && (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setLoading(true)
+            void load()
+          }}
+        />
       )}
-      {loading && <p className="text-navy/60">جارٍ التحميل…</p>}
+      {loading && <LoadingScreen />}
 
       {!loading && !error && items.length === 0 && (
         <div className="rounded-2xl bg-white p-8 text-center text-navy/60 shadow-sm">

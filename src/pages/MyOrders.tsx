@@ -235,9 +235,12 @@ export default function MyOrders() {
       )}
 
       {!loading && orders.length === 0 && !error && (
-        <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
+        <div className="space-y-3 rounded-2xl bg-white p-8 text-center shadow-sm">
           <p className="text-sm text-navy/60">لا توجد طلبات بعد.</p>
-          <Link to="/" className="mt-2 inline-block text-sm font-semibold text-brand underline">
+          <Link
+            to="/"
+            className="inline-block rounded-xl bg-navy px-5 py-3 text-sm font-semibold text-white"
+          >
             تصفّح الحقائب التجارية
           </Link>
         </div>

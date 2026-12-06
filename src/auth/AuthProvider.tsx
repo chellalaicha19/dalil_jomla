@@ -3,13 +3,16 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { AuthContext, type Profile } from './AuthContext'
 
-async function fetchProfile(userId: string): Promise<Profile | null> {
-  const { data } = await supabase
+async function fetchProfile(
+  userId: string,
+): Promise<{ profile: Profile | null; failed: boolean }> {
+  const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, phone, wilaya, role')
     .eq('id', userId)
-    .single()
-  return (data as Profile | null) ?? null
+    .maybeSingle()
+  if (error) return { profile: null, failed: true }
+  return { profile: data as Profile | null, failed: false }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -17,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [fetchedFor, setFetchedFor] = useState<string | null>(null)
+    const [profileFailed, setProfileFailed] = useState(false)
 
   // 1) Follow the login session
   useEffect(() => {
@@ -32,12 +36,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 2) Load the profile of the logged-in user
   const userId = session?.user.id
-  useEffect(() => {
+    useEffect(() => {
     if (!userId) return
     let cancelled = false
-    fetchProfile(userId).then((p) => {
+    fetchProfile(userId).then((r) => {
       if (cancelled) return
-      setProfile(p)
+      setProfile(r.profile)
+      setProfileFailed(r.failed)
       setFetchedFor(userId)
     })
     return () => {
@@ -45,10 +50,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [userId])
 
-    async function refreshProfile() {
+  async function refreshProfile() {
     if (!userId) return
-    const p = await fetchProfile(userId)
-    if (p) setProfile(p)
+    const r = await fetchProfile(userId)
+    setProfileFailed(r.failed)
+    if (r.profile) setProfile(r.profile)
   }
 
   async function signOut() {
@@ -62,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session,
         profile: userId ? profile : null,
+        profileFailed: userId ? profileFailed : false,
         loading,
         refreshProfile,
         signOut,
