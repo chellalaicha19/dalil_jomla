@@ -6,7 +6,7 @@ import type { PaymentSettings } from '../types/order'
 
 // Fill in when your client gives you a number, format 0XXXXXXXXX.
 // While it is empty, the contact section is hidden.
-const SUPPORT_PHONE = '0555149230'
+const SUPPORT_PHONE = '0556855242'
 
 const FAQ: { q: string; a: string }[] = [
   {
